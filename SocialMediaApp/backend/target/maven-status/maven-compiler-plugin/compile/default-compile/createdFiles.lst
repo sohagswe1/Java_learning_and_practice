@@ -1,0 +1,16 @@
+com\socialapp\backend\entity\Like.class
+com\socialapp\backend\entity\Reply.class
+com\socialapp\backend\entity\Post.class
+com\socialapp\backend\enums\Role.class
+com\socialapp\backend\enums\NotificationType.class
+com\socialapp\backend\enums\FriendshipStatus.class
+com\socialapp\backend\entity\Notification.class
+com\socialapp\backend\entity\Profile.class
+com\socialapp\backend\enums\PostPrivacy.class
+com\socialapp\backend\BackendApplication.class
+com\socialapp\backend\entity\User.class
+com\socialapp\backend\entity\Friendship.class
+com\socialapp\backend\enums\Gender.class
+com\socialapp\backend\entity\Comment.class
+com\socialapp\backend\entity\Follow.class
+com\socialapp\backend\enums\ReactionType.class
