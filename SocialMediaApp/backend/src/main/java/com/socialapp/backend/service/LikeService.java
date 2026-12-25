@@ -12,7 +12,7 @@ import com.socialapp.backend.repository.CommentRepository;
 import com.socialapp.backend.repository.LikeRepository;
 import com.socialapp.backend.repository.PostRepository;
 import com.socialapp.backend.repository.ReplyRepository;
-import com.socialapp.backend.repository.UserRepository;
+import com.socialapp.backend.security.SecurityUtils;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Optional;
@@ -28,18 +28,17 @@ public class LikeService {
     private final PostRepository postRepository;
     private final CommentRepository commentRepository;
     private final ReplyRepository replyRepository;
-    private final UserRepository userRepository;
     private final NotificationService notificationService;
+    private final SecurityUtils securityUtils;
 
     @Transactional
-    public Map<String, Object> togglePostLike(Long postId, Long userId, ReactionType reactionType) {
-        User user = userRepository.findById(userId)
-            .orElseThrow(() -> new ResourceNotFoundException("User not found with id: " + userId));
+    public Map<String, Object> togglePostLike(Long postId, ReactionType reactionType) {
+        User current = securityUtils.getCurrentUser();
         Post post = postRepository.findById(postId)
             .orElseThrow(() -> new ResourceNotFoundException("Post not found with id: " + postId));
         ReactionType type = reactionType != null ? reactionType : ReactionType.LIKE;
 
-        Optional<Like> existing = likeRepository.findByUserIdAndPostId(userId, postId);
+        Optional<Like> existing = likeRepository.findByUserIdAndPostId(current.getId(), postId);
         boolean liked;
         ReactionType activeReaction;
 
@@ -57,7 +56,7 @@ public class LikeService {
             }
         } else {
             Like like = new Like();
-            like.setUser(user);
+            like.setUser(current);
             like.setPost(post);
             like.setReactionType(type);
             likeRepository.save(like);
@@ -66,9 +65,9 @@ public class LikeService {
 
             notificationService.createNotification(
                 post.getAuthor(),
-                user,
+                current,
                 NotificationType.LIKE_POST,
-                user.getUsername() + " reacted to your post",
+                current.getUsername() + " reacted to your post",
                 postId
             );
         }
@@ -77,14 +76,13 @@ public class LikeService {
     }
 
     @Transactional
-    public Map<String, Object> toggleCommentLike(Long commentId, Long userId, ReactionType reactionType) {
-        User user = userRepository.findById(userId)
-            .orElseThrow(() -> new ResourceNotFoundException("User not found with id: " + userId));
+    public Map<String, Object> toggleCommentLike(Long commentId, ReactionType reactionType) {
+        User current = securityUtils.getCurrentUser();
         Comment comment = commentRepository.findById(commentId)
             .orElseThrow(() -> new ResourceNotFoundException("Comment not found with id: " + commentId));
         ReactionType type = reactionType != null ? reactionType : ReactionType.LIKE;
 
-        Optional<Like> existing = likeRepository.findByUserIdAndCommentId(userId, commentId);
+        Optional<Like> existing = likeRepository.findByUserIdAndCommentId(current.getId(), commentId);
         boolean liked;
         ReactionType activeReaction;
 
@@ -102,7 +100,7 @@ public class LikeService {
             }
         } else {
             Like like = new Like();
-            like.setUser(user);
+            like.setUser(current);
             like.setComment(comment);
             like.setReactionType(type);
             likeRepository.save(like);
@@ -111,9 +109,9 @@ public class LikeService {
 
             notificationService.createNotification(
                 comment.getAuthor(),
-                user,
+                current,
                 NotificationType.LIKE_COMMENT,
-                user.getUsername() + " reacted to your comment",
+                current.getUsername() + " reacted to your comment",
                 comment.getPost().getId()
             );
         }
@@ -122,14 +120,13 @@ public class LikeService {
     }
 
     @Transactional
-    public Map<String, Object> toggleReplyLike(Long replyId, Long userId, ReactionType reactionType) {
-        User user = userRepository.findById(userId)
-            .orElseThrow(() -> new ResourceNotFoundException("User not found with id: " + userId));
+    public Map<String, Object> toggleReplyLike(Long replyId, ReactionType reactionType) {
+        User current = securityUtils.getCurrentUser();
         Reply reply = replyRepository.findById(replyId)
             .orElseThrow(() -> new ResourceNotFoundException("Reply not found with id: " + replyId));
         ReactionType type = reactionType != null ? reactionType : ReactionType.LIKE;
 
-        Optional<Like> existing = likeRepository.findByUserIdAndReplyId(userId, replyId);
+        Optional<Like> existing = likeRepository.findByUserIdAndReplyId(current.getId(), replyId);
         boolean liked;
         ReactionType activeReaction;
 
@@ -147,7 +144,7 @@ public class LikeService {
             }
         } else {
             Like like = new Like();
-            like.setUser(user);
+            like.setUser(current);
             like.setReply(reply);
             like.setReactionType(type);
             likeRepository.save(like);
@@ -156,9 +153,9 @@ public class LikeService {
 
             notificationService.createNotification(
                 reply.getAuthor(),
-                user,
+                current,
                 NotificationType.LIKE_REPLY,
-                user.getUsername() + " reacted to your reply",
+                current.getUsername() + " reacted to your reply",
                 reply.getComment().getPost().getId()
             );
         }

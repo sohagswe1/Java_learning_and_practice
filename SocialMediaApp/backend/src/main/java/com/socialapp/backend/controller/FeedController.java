@@ -18,19 +18,17 @@ public class FeedController {
 
     @GetMapping
     public ResponseEntity<FeedResponseDTO> home(
-        @RequestParam Long userId,
         @RequestParam(defaultValue = "0") int page,
         @RequestParam(defaultValue = "10") int size
     ) {
-        return ResponseEntity.ok(feedService.getHomeFeed(userId, page, size));
+        return ResponseEntity.ok(feedService.getHomeFeed(page, size));
     }
 
     @GetMapping("/public")
     public ResponseEntity<FeedResponseDTO> explore(
-        @RequestParam(required = false) Long viewerId,
         @RequestParam(defaultValue = "0") int page,
         @RequestParam(defaultValue = "10") int size
     ) {
-        return ResponseEntity.ok(feedService.getPublicFeed(viewerId, page, size));
+        return ResponseEntity.ok(feedService.getPublicFeed(page, size));
     }
 }

@@ -8,10 +8,14 @@ import com.socialapp.backend.entity.Profile;
 import com.socialapp.backend.entity.User;
 import com.socialapp.backend.enums.Role;
 import com.socialapp.backend.exception.BadRequestException;
-import com.socialapp.backend.exception.UnauthorizedException;
+import com.socialapp.backend.exception.ResourceNotFoundException;
 import com.socialapp.backend.repository.UserRepository;
+import com.socialapp.backend.security.JwtUtil;
 import com.socialapp.backend.util.DtoMapper;
 import lombok.RequiredArgsConstructor;
+import org.springframework.security.authentication.AuthenticationManager;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -20,6 +24,9 @@ import org.springframework.transaction.annotation.Transactional;
 public class AuthService {
 
     private final UserRepository userRepository;
+    private final PasswordEncoder passwordEncoder;
+    private final AuthenticationManager authenticationManager;
+    private final JwtUtil jwtUtil;
     private final DtoMapper dtoMapper;
 
     @Transactional
@@ -34,7 +41,7 @@ public class AuthService {
             throw new BadRequestException("Email is already registered");
         }
 
-        User user = new User(username, email, request.getPassword());
+        User user = new User(username, email, passwordEncoder.encode(request.getPassword()));
         user.setRole(Role.USER);
         user.setActive(true);
 
@@ -42,11 +49,12 @@ public class AuthService {
         user.setProfile(profile);
 
         User saved = userRepository.save(user);
+        String token = jwtUtil.generateToken(saved.getUsername());
         UserResponseDTO userDto = dtoMapper.toUserResponseDTO(saved);
 
         return LoginResponseDTO.builder()
-            .token(null)
-            .tokenType(null)
+            .token(token)
+            .tokenType("Bearer")
             .user(userDto)
             .build();
     }
@@ -54,21 +62,19 @@ public class AuthService {
     @Transactional(readOnly = true)
     public LoginResponseDTO login(LoginRequestDTO request) {
         String identifier = request.getUsernameOrEmail().trim();
+        authenticationManager.authenticate(
+            new UsernamePasswordAuthenticationToken(identifier, request.getPassword())
+        );
+
         User user = userRepository.findByUsernameOrEmail(identifier, identifier.toLowerCase())
-            .orElseThrow(() -> new UnauthorizedException("Invalid username/email or password"));
+            .orElseThrow(() -> new ResourceNotFoundException("User not found"));
 
-        if (!user.isActive()) {
-            throw new UnauthorizedException("Account is deactivated");
-        }
-        if (!user.getPassword().equals(request.getPassword())) {
-            throw new UnauthorizedException("Invalid username/email or password");
-        }
-
+        String token = jwtUtil.generateToken(user.getUsername());
         UserResponseDTO userDto = dtoMapper.toUserResponseDTO(user);
 
         return LoginResponseDTO.builder()
-            .token(null)
-            .tokenType(null)
+            .token(token)
+            .tokenType("Bearer")
             .user(userDto)
             .build();
     }

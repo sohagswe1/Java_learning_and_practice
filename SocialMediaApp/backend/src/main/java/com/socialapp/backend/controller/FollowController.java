@@ -16,19 +16,13 @@ public class FollowController {
     private final FollowService followService;
 
     @PostMapping("/{targetUserId}")
-    public ResponseEntity<Map<String, Object>> follow(
-        @RequestParam Long followerId,
-        @PathVariable Long targetUserId
-    ) {
-        return ResponseEntity.ok(followService.followUser(followerId, targetUserId));
+    public ResponseEntity<Map<String, Object>> follow(@PathVariable Long targetUserId) {
+        return ResponseEntity.ok(followService.followUser(targetUserId));
     }
 
     @DeleteMapping("/{targetUserId}")
-    public ResponseEntity<Map<String, Object>> unfollow(
-        @RequestParam Long followerId,
-        @PathVariable Long targetUserId
-    ) {
-        return ResponseEntity.ok(followService.unfollowUser(followerId, targetUserId));
+    public ResponseEntity<Map<String, Object>> unfollow(@PathVariable Long targetUserId) {
+        return ResponseEntity.ok(followService.unfollowUser(targetUserId));
     }
 
     @GetMapping("/{userId}/followers")

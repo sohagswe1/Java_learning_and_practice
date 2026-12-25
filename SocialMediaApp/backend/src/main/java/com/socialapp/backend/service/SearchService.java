@@ -9,6 +9,7 @@ import com.socialapp.backend.enums.PostPrivacy;
 import com.socialapp.backend.repository.PostRepository;
 import com.socialapp.backend.repository.ProfileRepository;
 import com.socialapp.backend.repository.UserRepository;
+import com.socialapp.backend.security.SecurityUtils;
 import com.socialapp.backend.util.DtoMapper;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -26,6 +27,7 @@ public class SearchService {
     private final UserRepository userRepository;
     private final ProfileRepository profileRepository;
     private final PostRepository postRepository;
+    private final SecurityUtils securityUtils;
     private final DtoMapper dtoMapper;
 
     @Transactional(readOnly = true)
@@ -60,17 +62,18 @@ public class SearchService {
     }
 
     @Transactional(readOnly = true)
-    public List<PostResponseDTO> searchPosts(String query, Long viewerId, int page, int size) {
+    public List<PostResponseDTO> searchPosts(String query, int page, int size) {
         if (query == null || query.isBlank()) {
             return List.of();
         }
+        Long currentId = securityUtils.getCurrentUserId();
         Page<Post> posts = postRepository.findByContentContainingIgnoreCaseAndPrivacyOrderByCreatedAtDesc(
             query.trim(),
             PostPrivacy.PUBLIC,
             PageRequest.of(page, size)
         );
         return posts.getContent().stream()
-            .map(p -> dtoMapper.toPostResponseDTO(p, viewerId))
+            .map(p -> dtoMapper.toPostResponseDTO(p, currentId))
             .toList();
     }
 }

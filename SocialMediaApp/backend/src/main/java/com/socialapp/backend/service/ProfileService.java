@@ -7,6 +7,7 @@ import com.socialapp.backend.entity.User;
 import com.socialapp.backend.exception.ResourceNotFoundException;
 import com.socialapp.backend.repository.ProfileRepository;
 import com.socialapp.backend.repository.UserRepository;
+import com.socialapp.backend.security.SecurityUtils;
 import com.socialapp.backend.util.DtoMapper;
 import lombok.RequiredArgsConstructor;
 import org.modelmapper.ModelMapper;
@@ -19,8 +20,14 @@ public class ProfileService {
 
     private final ProfileRepository profileRepository;
     private final UserRepository userRepository;
+    private final SecurityUtils securityUtils;
     private final ModelMapper modelMapper;
     private final DtoMapper dtoMapper;
+
+    @Transactional(readOnly = true)
+    public UserResponseDTO getMyProfile() {
+        return dtoMapper.toUserResponseDTO(securityUtils.getCurrentUser());
+    }
 
     @Transactional(readOnly = true)
     public UserResponseDTO getProfileByUserId(Long userId) {
@@ -30,20 +37,18 @@ public class ProfileService {
     }
 
     @Transactional
-    public UserResponseDTO updateProfile(Long userId, UserUpdateDTO updateDTO) {
-        User user = userRepository.findById(userId)
-            .orElseThrow(() -> new ResourceNotFoundException("User not found with id: " + userId));
-        Profile profile = profileRepository.findByUserId(userId)
+    public UserResponseDTO updateMyProfile(UserUpdateDTO updateDTO) {
+        User current = securityUtils.getCurrentUser();
+        Profile profile = profileRepository.findByUserId(current.getId())
             .orElseGet(() -> {
                 Profile p = new Profile();
-                p.setUser(user);
+                p.setUser(current);
                 return p;
             });
 
-        // ModelMapper skips null fields (configured in ModelMapperConfig)
         modelMapper.map(updateDTO, profile);
         profileRepository.save(profile);
 
-        return dtoMapper.toUserResponseDTO(user);
+        return dtoMapper.toUserResponseDTO(current);
     }
 }

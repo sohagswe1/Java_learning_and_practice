@@ -4,6 +4,7 @@ import com.socialapp.backend.dto.UserResponseDTO;
 import com.socialapp.backend.entity.User;
 import com.socialapp.backend.exception.ResourceNotFoundException;
 import com.socialapp.backend.repository.UserRepository;
+import com.socialapp.backend.security.SecurityUtils;
 import com.socialapp.backend.util.DtoMapper;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
@@ -15,7 +16,13 @@ import org.springframework.transaction.annotation.Transactional;
 public class UserService {
 
     private final UserRepository userRepository;
+    private final SecurityUtils securityUtils;
     private final DtoMapper dtoMapper;
+
+    @Transactional(readOnly = true)
+    public UserResponseDTO getCurrentUser() {
+        return dtoMapper.toUserResponseDTO(securityUtils.getCurrentUser());
+    }
 
     @Transactional(readOnly = true)
     public UserResponseDTO getUserById(Long id) {
@@ -39,10 +46,9 @@ public class UserService {
     }
 
     @Transactional
-    public void deactivateAccount(Long userId) {
-        User user = userRepository.findById(userId)
-            .orElseThrow(() -> new ResourceNotFoundException("User not found with id: " + userId));
-        user.setActive(false);
-        userRepository.save(user);
+    public void deactivateCurrentAccount() {
+        User current = securityUtils.getCurrentUser();
+        current.setActive(false);
+        userRepository.save(current);
     }
 }

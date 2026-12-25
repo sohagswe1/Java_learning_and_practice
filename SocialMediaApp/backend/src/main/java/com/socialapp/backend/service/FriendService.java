@@ -10,6 +10,7 @@ import com.socialapp.backend.exception.ResourceNotFoundException;
 import com.socialapp.backend.exception.UnauthorizedException;
 import com.socialapp.backend.repository.FriendshipRepository;
 import com.socialapp.backend.repository.UserRepository;
+import com.socialapp.backend.security.SecurityUtils;
 import com.socialapp.backend.util.DtoMapper;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -25,29 +26,29 @@ public class FriendService {
     private final FriendshipRepository friendshipRepository;
     private final UserRepository userRepository;
     private final NotificationService notificationService;
+    private final SecurityUtils securityUtils;
     private final DtoMapper dtoMapper;
 
     @Transactional
-    public Map<String, Object> sendFriendRequest(Long requesterId, Long targetUserId) {
-        if (requesterId.equals(targetUserId)) {
+    public Map<String, Object> sendFriendRequest(Long targetUserId) {
+        User current = securityUtils.getCurrentUser();
+        if (current.getId().equals(targetUserId)) {
             throw new BadRequestException("You cannot send a friend request to yourself");
         }
-        User requester = userRepository.findById(requesterId)
-            .orElseThrow(() -> new ResourceNotFoundException("User not found with id: " + requesterId));
         User target = userRepository.findById(targetUserId)
             .orElseThrow(() -> new ResourceNotFoundException("User not found with id: " + targetUserId));
 
-        if (friendshipRepository.findBetweenUsers(requesterId, targetUserId).isPresent()) {
+        if (friendshipRepository.findBetweenUsers(current.getId(), targetUserId).isPresent()) {
             throw new BadRequestException("A friendship or request already exists between these users");
         }
 
-        Friendship saved = friendshipRepository.save(new Friendship(requester, target));
+        Friendship saved = friendshipRepository.save(new Friendship(current, target));
 
         notificationService.createNotification(
             target,
-            requester,
+            current,
             NotificationType.FRIEND_REQUEST,
-            requester.getUsername() + " sent you a friend request",
+            current.getUsername() + " sent you a friend request",
             saved.getId()
         );
 
@@ -55,13 +56,12 @@ public class FriendService {
     }
 
     @Transactional
-    public Map<String, Object> acceptFriendRequest(Long friendshipId, Long userId) {
-        User current = userRepository.findById(userId)
-            .orElseThrow(() -> new ResourceNotFoundException("User not found with id: " + userId));
+    public Map<String, Object> acceptFriendRequest(Long friendshipId) {
+        User current = securityUtils.getCurrentUser();
         Friendship friendship = friendshipRepository.findById(friendshipId)
             .orElseThrow(() -> new ResourceNotFoundException("Friend request not found"));
 
-        if (!friendship.getAddressee().getId().equals(userId)) {
+        if (!friendship.getAddressee().getId().equals(current.getId())) {
             throw new UnauthorizedException("Only the recipient can accept this friend request");
         }
         if (friendship.getStatus() != FriendshipStatus.PENDING) {
@@ -83,11 +83,12 @@ public class FriendService {
     }
 
     @Transactional
-    public Map<String, Object> rejectFriendRequest(Long friendshipId, Long userId) {
+    public Map<String, Object> rejectFriendRequest(Long friendshipId) {
+        Long currentId = securityUtils.getCurrentUserId();
         Friendship friendship = friendshipRepository.findById(friendshipId)
             .orElseThrow(() -> new ResourceNotFoundException("Friend request not found"));
 
-        if (!friendship.getAddressee().getId().equals(userId)) {
+        if (!friendship.getAddressee().getId().equals(currentId)) {
             throw new UnauthorizedException("Only the recipient can reject this friend request");
         }
         if (friendship.getStatus() != FriendshipStatus.PENDING) {
@@ -99,25 +100,28 @@ public class FriendService {
     }
 
     @Transactional
-    public void unfriend(Long userId, Long targetUserId) {
-        Friendship friendship = friendshipRepository.findBetweenUsers(userId, targetUserId)
+    public void unfriend(Long targetUserId) {
+        Long currentId = securityUtils.getCurrentUserId();
+        Friendship friendship = friendshipRepository.findBetweenUsers(currentId, targetUserId)
             .orElseThrow(() -> new ResourceNotFoundException("Friendship not found"));
         friendshipRepository.delete(friendship);
     }
 
     @Transactional(readOnly = true)
-    public List<UserResponseDTO> getFriends(Long userId) {
-        return friendshipRepository.findByUserIdAndStatus(userId, FriendshipStatus.ACCEPTED)
+    public List<UserResponseDTO> getMyFriends() {
+        Long currentId = securityUtils.getCurrentUserId();
+        return friendshipRepository.findByUserIdAndStatus(currentId, FriendshipStatus.ACCEPTED)
             .stream()
-            .map(f -> f.getRequester().getId().equals(userId) ? f.getAddressee() : f.getRequester())
+            .map(f -> f.getRequester().getId().equals(currentId) ? f.getAddressee() : f.getRequester())
             .map(dtoMapper::toUserResponseDTO)
             .toList();
     }
 
     @Transactional(readOnly = true)
-    public List<Map<String, Object>> getPendingRequests(Long userId) {
+    public List<Map<String, Object>> getPendingRequests() {
+        Long currentId = securityUtils.getCurrentUserId();
         return friendshipRepository.findByAddresseeIdAndStatusOrderByCreatedAtDesc(
-                userId,
+                currentId,
                 FriendshipStatus.PENDING
             )
             .stream()
@@ -126,9 +130,10 @@ public class FriendService {
     }
 
     @Transactional(readOnly = true)
-    public List<Map<String, Object>> getSentRequests(Long userId) {
+    public List<Map<String, Object>> getSentRequests() {
+        Long currentId = securityUtils.getCurrentUserId();
         return friendshipRepository.findByRequesterIdAndStatusOrderByCreatedAtDesc(
-                userId,
+                currentId,
                 FriendshipStatus.PENDING
             )
             .stream()

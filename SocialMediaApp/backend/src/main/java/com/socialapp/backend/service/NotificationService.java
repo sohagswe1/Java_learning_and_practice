@@ -6,6 +6,7 @@ import com.socialapp.backend.enums.NotificationType;
 import com.socialapp.backend.exception.ResourceNotFoundException;
 import com.socialapp.backend.exception.UnauthorizedException;
 import com.socialapp.backend.repository.NotificationRepository;
+import com.socialapp.backend.security.SecurityUtils;
 import com.socialapp.backend.util.DtoMapper;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -21,6 +22,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class NotificationService {
 
     private final NotificationRepository notificationRepository;
+    private final SecurityUtils securityUtils;
     private final DtoMapper dtoMapper;
 
     @Transactional
@@ -39,24 +41,27 @@ public class NotificationService {
     }
 
     @Transactional(readOnly = true)
-    public List<Map<String, Object>> getNotifications(Long userId, int page, int size) {
+    public List<Map<String, Object>> getMyNotifications(int page, int size) {
+        Long currentId = securityUtils.getCurrentUserId();
         Page<Notification> notifications = notificationRepository
-            .findByRecipientIdOrderByCreatedAtDesc(userId, PageRequest.of(page, size));
+            .findByRecipientIdOrderByCreatedAtDesc(currentId, PageRequest.of(page, size));
         return notifications.getContent().stream()
             .map(this::toNotificationMap)
             .toList();
     }
 
     @Transactional(readOnly = true)
-    public long getUnreadCount(Long userId) {
-        return notificationRepository.countByRecipientIdAndIsReadFalse(userId);
+    public long getUnreadCount() {
+        Long currentId = securityUtils.getCurrentUserId();
+        return notificationRepository.countByRecipientIdAndIsReadFalse(currentId);
     }
 
     @Transactional
-    public Map<String, Object> markAsRead(Long notificationId, Long userId) {
+    public Map<String, Object> markAsRead(Long notificationId) {
+        Long currentId = securityUtils.getCurrentUserId();
         Notification notification = notificationRepository.findById(notificationId)
             .orElseThrow(() -> new ResourceNotFoundException("Notification not found"));
-        if (!notification.getRecipient().getId().equals(userId)) {
+        if (!notification.getRecipient().getId().equals(currentId)) {
             throw new UnauthorizedException("You cannot modify this notification");
         }
         notification.setRead(true);
@@ -64,8 +69,9 @@ public class NotificationService {
     }
 
     @Transactional
-    public int markAllAsRead(Long userId) {
-        return notificationRepository.markAllAsReadByRecipientId(userId);
+    public int markAllAsRead() {
+        Long currentId = securityUtils.getCurrentUserId();
+        return notificationRepository.markAllAsReadByRecipientId(currentId);
     }
 
     private Map<String, Object> toNotificationMap(Notification n) {

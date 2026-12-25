@@ -20,16 +20,18 @@ public class ProfileController {
 
     private final ProfileService profileService;
 
+    @GetMapping("/me")
+    public ResponseEntity<UserResponseDTO> getMyProfile() {
+        return ResponseEntity.ok(profileService.getMyProfile());
+    }
+
     @GetMapping("/{userId}")
     public ResponseEntity<UserResponseDTO> getProfileByUserId(@PathVariable Long userId) {
         return ResponseEntity.ok(profileService.getProfileByUserId(userId));
     }
 
-    @PutMapping("/{userId}")
-    public ResponseEntity<UserResponseDTO> updateProfile(
-        @PathVariable Long userId,
-        @Valid @RequestBody UserUpdateDTO request
-    ) {
-        return ResponseEntity.ok(profileService.updateProfile(userId, request));
+    @PutMapping("/me")
+    public ResponseEntity<UserResponseDTO> updateMyProfile(@Valid @RequestBody UserUpdateDTO request) {
+        return ResponseEntity.ok(profileService.updateMyProfile(request));
     }
 }

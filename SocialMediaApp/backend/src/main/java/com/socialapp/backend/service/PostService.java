@@ -13,7 +13,7 @@ import com.socialapp.backend.exception.ResourceNotFoundException;
 import com.socialapp.backend.exception.UnauthorizedException;
 import com.socialapp.backend.repository.FriendshipRepository;
 import com.socialapp.backend.repository.PostRepository;
-import com.socialapp.backend.repository.UserRepository;
+import com.socialapp.backend.security.SecurityUtils;
 import com.socialapp.backend.util.DtoMapper;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
@@ -29,13 +29,13 @@ import org.springframework.transaction.annotation.Transactional;
 public class PostService {
 
     private final PostRepository postRepository;
-    private final UserRepository userRepository;
     private final FriendshipRepository friendshipRepository;
+    private final SecurityUtils securityUtils;
     private final ModelMapper modelMapper;
     private final DtoMapper dtoMapper;
 
     @Transactional
-    public PostResponseDTO createPost(Long authorId, CreatePostDTO request) {
+    public PostResponseDTO createPost(CreatePostDTO request) {
         boolean hasContent = request.getContent() != null && !request.getContent().isBlank();
         boolean hasImage = request.getImageUrl() != null && !request.getImageUrl().isBlank();
         boolean hasVideo = request.getVideoUrl() != null && !request.getVideoUrl().isBlank();
@@ -43,8 +43,7 @@ public class PostService {
             throw new BadRequestException("Post must contain text, an image URL, or a video URL");
         }
 
-        User author = userRepository.findById(authorId)
-            .orElseThrow(() -> new ResourceNotFoundException("User not found with id: " + authorId));
+        User author = securityUtils.getCurrentUser();
         Post post = modelMapper.map(request, Post.class);
         post.setAuthor(author);
         post.setPrivacy(request.getPrivacy() != null ? request.getPrivacy() : PostPrivacy.PUBLIC);
@@ -54,21 +53,23 @@ public class PostService {
     }
 
     @Transactional(readOnly = true)
-    public PostResponseDTO getPostById(Long postId, Long viewerId) {
+    public PostResponseDTO getPostById(Long postId) {
+        Long currentId = securityUtils.getCurrentUserId();
         Post post = findPostOrThrow(postId);
-        validateCanView(post, viewerId);
-        return dtoMapper.toPostResponseDTO(post, viewerId);
+        validateCanView(post, currentId);
+        return dtoMapper.toPostResponseDTO(post, currentId);
     }
 
     @Transactional(readOnly = true)
-    public FeedResponseDTO getUserPosts(Long userId, Long viewerId, int page, int size) {
+    public FeedResponseDTO getUserPosts(Long userId, int page, int size) {
+        Long currentId = securityUtils.getCurrentUserId();
         Pageable pageable = PageRequest.of(page, size);
         Page<Post> postPage;
 
-        if (viewerId != null && viewerId.equals(userId)) {
+        if (currentId.equals(userId)) {
             postPage = postRepository.findByAuthorIdOrderByCreatedAtDesc(userId, pageable);
         } else {
-            boolean isFriend = viewerId != null && friendshipRepository.findBetweenUsers(viewerId, userId)
+            boolean isFriend = friendshipRepository.findBetweenUsers(currentId, userId)
                 .map(f -> f.getStatus() == FriendshipStatus.ACCEPTED)
                 .orElse(false);
 
@@ -76,7 +77,7 @@ public class PostService {
                 postPage = postRepository.findByAuthorIdOrderByCreatedAtDesc(userId, pageable);
                 List<PostResponseDTO> visible = postPage.getContent().stream()
                     .filter(p -> p.getPrivacy() != PostPrivacy.ONLY_ME)
-                    .map(p -> dtoMapper.toPostResponseDTO(p, viewerId))
+                    .map(p -> dtoMapper.toPostResponseDTO(p, currentId))
                     .toList();
                 return FeedResponseDTO.builder()
                     .posts(visible)
@@ -96,7 +97,7 @@ public class PostService {
 
         return FeedResponseDTO.builder()
             .posts(postPage.getContent().stream()
-                .map(p -> dtoMapper.toPostResponseDTO(p, viewerId))
+                .map(p -> dtoMapper.toPostResponseDTO(p, currentId))
                 .toList())
             .page(postPage.getNumber())
             .size(postPage.getSize())
@@ -107,21 +108,23 @@ public class PostService {
     }
 
     @Transactional
-    public PostResponseDTO updatePost(Long postId, Long authorId, UpdatePostDTO request) {
+    public PostResponseDTO updatePost(Long postId, UpdatePostDTO request) {
+        Long currentId = securityUtils.getCurrentUserId();
         Post post = findPostOrThrow(postId);
-        if (!post.getAuthor().getId().equals(authorId)) {
+        if (!post.getAuthor().getId().equals(currentId)) {
             throw new UnauthorizedException("You can only edit your own posts");
         }
 
         modelMapper.map(request, post);
         Post updated = postRepository.save(post);
-        return dtoMapper.toPostResponseDTO(updated, authorId);
+        return dtoMapper.toPostResponseDTO(updated, currentId);
     }
 
     @Transactional
-    public void deletePost(Long postId, Long authorId) {
+    public void deletePost(Long postId) {
+        Long currentId = securityUtils.getCurrentUserId();
         Post post = findPostOrThrow(postId);
-        if (!post.getAuthor().getId().equals(authorId)) {
+        if (!post.getAuthor().getId().equals(currentId)) {
             throw new UnauthorizedException("You can only delete your own posts");
         }
         postRepository.delete(post);
@@ -133,13 +136,10 @@ public class PostService {
     }
 
     private void validateCanView(Post post, Long viewerId) {
-        if (post.getPrivacy() == PostPrivacy.PUBLIC) {
+        if (post.getPrivacy() == PostPrivacy.PUBLIC || post.getAuthor().getId().equals(viewerId)) {
             return;
         }
-        if (viewerId != null && post.getAuthor().getId().equals(viewerId)) {
-            return;
-        }
-        if (viewerId != null && post.getPrivacy() == PostPrivacy.FRIENDS) {
+        if (post.getPrivacy() == PostPrivacy.FRIENDS) {
             boolean isFriend = friendshipRepository.findBetweenUsers(viewerId, post.getAuthor().getId())
                 .map(f -> f.getStatus() == FriendshipStatus.ACCEPTED)
                 .orElse(false);

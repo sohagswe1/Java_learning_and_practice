@@ -17,10 +17,9 @@ public class LikeController {
     @PostMapping("/post/{postId}")
     public ResponseEntity<Map<String, Object>> reactPost(
         @PathVariable Long postId,
-        @RequestParam Long userId,
         @RequestParam(defaultValue = "LIKE") ReactionType reactionType
     ) {
-        return ResponseEntity.ok(likeService.togglePostLike(postId, userId, reactionType));
+        return ResponseEntity.ok(likeService.togglePostLike(postId, reactionType));
     }
 
     @GetMapping("/post/{postId}/count")
@@ -31,18 +30,16 @@ public class LikeController {
     @PostMapping("/comment/{commentId}")
     public ResponseEntity<Map<String, Object>> reactComment(
         @PathVariable Long commentId,
-        @RequestParam Long userId,
         @RequestParam(defaultValue = "LIKE") ReactionType reactionType
     ) {
-        return ResponseEntity.ok(likeService.toggleCommentLike(commentId, userId, reactionType));
+        return ResponseEntity.ok(likeService.toggleCommentLike(commentId, reactionType));
     }
 
     @PostMapping("/reply/{replyId}")
     public ResponseEntity<Map<String, Object>> reactReply(
         @PathVariable Long replyId,
-        @RequestParam Long userId,
         @RequestParam(defaultValue = "LIKE") ReactionType reactionType
     ) {
-        return ResponseEntity.ok(likeService.toggleReplyLike(replyId, userId, reactionType));
+        return ResponseEntity.ok(likeService.toggleReplyLike(replyId, reactionType));
     }
 }

@@ -30,10 +30,9 @@ public class SearchController {
     @GetMapping("/posts")
     public ResponseEntity<List<PostResponseDTO>> posts(
         @RequestParam("q") String query,
-        @RequestParam(required = false) Long viewerId,
         @RequestParam(defaultValue = "0") int page,
         @RequestParam(defaultValue = "20") int size
     ) {
-        return ResponseEntity.ok(searchService.searchPosts(query, viewerId, page, size));
+        return ResponseEntity.ok(searchService.searchPosts(query, page, size));
     }
 }

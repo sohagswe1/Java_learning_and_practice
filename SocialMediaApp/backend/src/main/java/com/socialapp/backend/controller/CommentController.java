@@ -21,56 +21,43 @@ public class CommentController {
     @PostMapping("/post/{postId}")
     public ResponseEntity<CommentResponseDTO> create(
         @PathVariable Long postId,
-        @RequestParam Long authorId,
         @Valid @RequestBody CreateCommentDTO body
     ) {
-        return ResponseEntity.status(HttpStatus.CREATED)
-            .body(commentService.addComment(postId, authorId, body));
+        return ResponseEntity.status(HttpStatus.CREATED).body(commentService.addComment(postId, body));
     }
 
     @GetMapping("/post/{postId}")
     public ResponseEntity<List<CommentResponseDTO>> listForPost(
         @PathVariable Long postId,
-        @RequestParam(required = false) Long viewerId,
         @RequestParam(defaultValue = "0") int page,
         @RequestParam(defaultValue = "20") int size
     ) {
-        return ResponseEntity.ok(commentService.getCommentsByPost(postId, viewerId, page, size));
+        return ResponseEntity.ok(commentService.getCommentsByPost(postId, page, size));
     }
 
     @DeleteMapping("/{commentId}")
-    public ResponseEntity<Map<String, String>> removeComment(
-        @PathVariable Long commentId,
-        @RequestParam Long requesterId
-    ) {
-        commentService.deleteComment(commentId, requesterId);
+    public ResponseEntity<Map<String, String>> removeComment(@PathVariable Long commentId) {
+        commentService.deleteComment(commentId);
         return ResponseEntity.ok(Map.of("message", "Comment removed"));
     }
 
     @PostMapping("/{commentId}/replies")
     public ResponseEntity<Map<String, Object>> reply(
         @PathVariable Long commentId,
-        @RequestParam Long authorId,
         @RequestBody Map<String, String> payload
     ) {
         return ResponseEntity.status(HttpStatus.CREATED)
-            .body(commentService.addReply(commentId, authorId, payload.get("content")));
+            .body(commentService.addReply(commentId, payload.get("content")));
     }
 
     @GetMapping("/{commentId}/replies")
-    public ResponseEntity<List<Map<String, Object>>> listReplies(
-        @PathVariable Long commentId,
-        @RequestParam(required = false) Long viewerId
-    ) {
-        return ResponseEntity.ok(commentService.getRepliesByComment(commentId, viewerId));
+    public ResponseEntity<List<Map<String, Object>>> listReplies(@PathVariable Long commentId) {
+        return ResponseEntity.ok(commentService.getRepliesByComment(commentId));
     }
 
     @DeleteMapping("/replies/{replyId}")
-    public ResponseEntity<Map<String, String>> removeReply(
-        @PathVariable Long replyId,
-        @RequestParam Long requesterId
-    ) {
-        commentService.deleteReply(replyId, requesterId);
+    public ResponseEntity<Map<String, String>> removeReply(@PathVariable Long replyId) {
+        commentService.deleteReply(replyId);
         return ResponseEntity.ok(Map.of("message", "Reply removed"));
     }
 }

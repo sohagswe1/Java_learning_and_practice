@@ -8,6 +8,7 @@ import com.socialapp.backend.exception.BadRequestException;
 import com.socialapp.backend.exception.ResourceNotFoundException;
 import com.socialapp.backend.repository.FollowRepository;
 import com.socialapp.backend.repository.UserRepository;
+import com.socialapp.backend.security.SecurityUtils;
 import com.socialapp.backend.util.DtoMapper;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -25,29 +26,29 @@ public class FollowService {
     private final FollowRepository followRepository;
     private final UserRepository userRepository;
     private final NotificationService notificationService;
+    private final SecurityUtils securityUtils;
     private final DtoMapper dtoMapper;
 
     @Transactional
-    public Map<String, Object> followUser(Long followerId, Long targetUserId) {
-        if (followerId.equals(targetUserId)) {
+    public Map<String, Object> followUser(Long targetUserId) {
+        User current = securityUtils.getCurrentUser();
+        if (current.getId().equals(targetUserId)) {
             throw new BadRequestException("You cannot follow yourself");
         }
-        User follower = userRepository.findById(followerId)
-            .orElseThrow(() -> new ResourceNotFoundException("User not found with id: " + followerId));
         User target = userRepository.findById(targetUserId)
             .orElseThrow(() -> new ResourceNotFoundException("User not found with id: " + targetUserId));
 
-        if (followRepository.existsByFollowerIdAndFollowingId(followerId, targetUserId)) {
+        if (followRepository.existsByFollowerIdAndFollowingId(current.getId(), targetUserId)) {
             throw new BadRequestException("You are already following this user");
         }
 
-        Follow saved = followRepository.save(new Follow(follower, target));
+        Follow saved = followRepository.save(new Follow(current, target));
 
         notificationService.createNotification(
             target,
-            follower,
+            current,
             NotificationType.FOLLOW,
-            follower.getUsername() + " started following you",
+            current.getUsername() + " started following you",
             saved.getId()
         );
 
@@ -58,11 +59,12 @@ public class FollowService {
     }
 
     @Transactional
-    public Map<String, Object> unfollowUser(Long followerId, Long targetUserId) {
-        if (!followRepository.existsByFollowerIdAndFollowingId(followerId, targetUserId)) {
+    public Map<String, Object> unfollowUser(Long targetUserId) {
+        Long currentId = securityUtils.getCurrentUserId();
+        if (!followRepository.existsByFollowerIdAndFollowingId(currentId, targetUserId)) {
             throw new ResourceNotFoundException("You are not following this user");
         }
-        followRepository.deleteByFollowerIdAndFollowingId(followerId, targetUserId);
+        followRepository.deleteByFollowerIdAndFollowingId(currentId, targetUserId);
 
         Map<String, Object> result = new LinkedHashMap<>();
         result.put("following", false);

@@ -19,6 +19,11 @@ public class UserController {
 
     private final UserService userService;
 
+    @GetMapping("/me")
+    public ResponseEntity<UserResponseDTO> getCurrentUser() {
+        return ResponseEntity.ok(userService.getCurrentUser());
+    }
+
     @GetMapping("/{id}")
     public ResponseEntity<UserResponseDTO> getUserById(@PathVariable Long id) {
         return ResponseEntity.ok(userService.getUserById(id));
@@ -34,9 +39,9 @@ public class UserController {
         return ResponseEntity.ok(userService.getAllActiveUsers());
     }
 
-    @DeleteMapping("/{id}")
-    public ResponseEntity<Map<String, String>> deactivateAccount(@PathVariable Long id) {
-        userService.deactivateAccount(id);
+    @DeleteMapping("/me")
+    public ResponseEntity<Map<String, String>> deactivateCurrentAccount() {
+        userService.deactivateCurrentAccount();
         return ResponseEntity.ok(Map.of("message", "Account deactivated successfully"));
     }
 }

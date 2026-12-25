@@ -10,6 +10,7 @@ import com.socialapp.backend.enums.PostPrivacy;
 import com.socialapp.backend.repository.FollowRepository;
 import com.socialapp.backend.repository.FriendshipRepository;
 import com.socialapp.backend.repository.PostRepository;
+import com.socialapp.backend.security.SecurityUtils;
 import com.socialapp.backend.util.DtoMapper;
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -28,22 +29,25 @@ public class FeedService {
     private final PostRepository postRepository;
     private final FriendshipRepository friendshipRepository;
     private final FollowRepository followRepository;
+    private final SecurityUtils securityUtils;
     private final DtoMapper dtoMapper;
 
     @Transactional(readOnly = true)
-    public FeedResponseDTO getHomeFeed(Long userId, int page, int size) {
+    public FeedResponseDTO getHomeFeed(int page, int size) {
+        Long currentId = securityUtils.getCurrentUserId();
+
         Set<Long> friendIds = new HashSet<>();
-        for (Friendship f : friendshipRepository.findByUserIdAndStatus(userId, FriendshipStatus.ACCEPTED)) {
-            Long otherId = f.getRequester().getId().equals(userId)
+        for (Friendship f : friendshipRepository.findByUserIdAndStatus(currentId, FriendshipStatus.ACCEPTED)) {
+            Long otherId = f.getRequester().getId().equals(currentId)
                 ? f.getAddressee().getId()
                 : f.getRequester().getId();
             friendIds.add(otherId);
         }
 
         Set<Long> authorIds = new HashSet<>(friendIds);
-        authorIds.add(userId);
+        authorIds.add(currentId);
 
-        Page<Follow> followingPage = followRepository.findByFollowerId(userId, PageRequest.of(0, 500));
+        Page<Follow> followingPage = followRepository.findByFollowerId(currentId, PageRequest.of(0, 500));
         for (Follow follow : followingPage.getContent()) {
             authorIds.add(follow.getFollowing().getId());
         }
@@ -54,10 +58,10 @@ public class FeedService {
         );
 
         List<PostResponseDTO> posts = postPage.getContent().stream()
-            .filter(p -> p.getAuthor().getId().equals(userId)
+            .filter(p -> p.getAuthor().getId().equals(currentId)
                 || p.getPrivacy() == PostPrivacy.PUBLIC
                 || (p.getPrivacy() == PostPrivacy.FRIENDS && friendIds.contains(p.getAuthor().getId())))
-            .map(p -> dtoMapper.toPostResponseDTO(p, userId))
+            .map(p -> dtoMapper.toPostResponseDTO(p, currentId))
             .toList();
 
         return FeedResponseDTO.builder()
@@ -71,14 +75,15 @@ public class FeedService {
     }
 
     @Transactional(readOnly = true)
-    public FeedResponseDTO getPublicFeed(Long viewerId, int page, int size) {
+    public FeedResponseDTO getPublicFeed(int page, int size) {
+        Long currentId = securityUtils.getCurrentUserId();
         Page<Post> postPage = postRepository.findByPrivacyOrderByCreatedAtDesc(
             PostPrivacy.PUBLIC,
             PageRequest.of(page, size)
         );
 
         List<PostResponseDTO> posts = postPage.getContent().stream()
-            .map(p -> dtoMapper.toPostResponseDTO(p, viewerId))
+            .map(p -> dtoMapper.toPostResponseDTO(p, currentId))
             .toList();
 
         return FeedResponseDTO.builder()

@@ -16,7 +16,7 @@ import com.socialapp.backend.repository.LikeRepository;
 import com.socialapp.backend.repository.PostRepository;
 import com.socialapp.backend.repository.ProfileRepository;
 import com.socialapp.backend.repository.ReplyRepository;
-import com.socialapp.backend.repository.UserRepository;
+import com.socialapp.backend.security.SecurityUtils;
 import com.socialapp.backend.util.DtoMapper;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -35,54 +35,55 @@ public class CommentService {
     private final CommentRepository commentRepository;
     private final ReplyRepository replyRepository;
     private final PostRepository postRepository;
-    private final UserRepository userRepository;
     private final LikeRepository likeRepository;
     private final ProfileRepository profileRepository;
     private final NotificationService notificationService;
+    private final SecurityUtils securityUtils;
     private final ModelMapper modelMapper;
     private final DtoMapper dtoMapper;
 
     @Transactional
-    public CommentResponseDTO addComment(Long postId, Long authorId, CreateCommentDTO request) {
-        User author = userRepository.findById(authorId)
-            .orElseThrow(() -> new ResourceNotFoundException("User not found with id: " + authorId));
+    public CommentResponseDTO addComment(Long postId, CreateCommentDTO request) {
+        User current = securityUtils.getCurrentUser();
         Post post = postRepository.findById(postId)
             .orElseThrow(() -> new ResourceNotFoundException("Post not found with id: " + postId));
 
         Comment comment = modelMapper.map(request, Comment.class);
         comment.setPost(post);
-        comment.setAuthor(author);
+        comment.setAuthor(current);
         Comment saved = commentRepository.save(comment);
 
         notificationService.createNotification(
             post.getAuthor(),
-            author,
+            current,
             NotificationType.COMMENT,
-            author.getUsername() + " commented on your post",
+            current.getUsername() + " commented on your post",
             post.getId()
         );
 
-        return dtoMapper.toCommentResponseDTO(saved, authorId);
+        return dtoMapper.toCommentResponseDTO(saved, current.getId());
     }
 
     @Transactional(readOnly = true)
-    public List<CommentResponseDTO> getCommentsByPost(Long postId, Long viewerId, int page, int size) {
+    public List<CommentResponseDTO> getCommentsByPost(Long postId, int page, int size) {
+        Long currentId = securityUtils.getCurrentUserId();
         Page<Comment> commentPage = commentRepository.findByPostIdOrderByCreatedAtAsc(
             postId,
             PageRequest.of(page, size)
         );
         return commentPage.getContent().stream()
-            .map(c -> dtoMapper.toCommentResponseDTO(c, viewerId))
+            .map(c -> dtoMapper.toCommentResponseDTO(c, currentId))
             .toList();
     }
 
     @Transactional
-    public void deleteComment(Long commentId, Long requesterId) {
+    public void deleteComment(Long commentId) {
+        Long currentId = securityUtils.getCurrentUserId();
         Comment comment = commentRepository.findById(commentId)
             .orElseThrow(() -> new ResourceNotFoundException("Comment not found with id: " + commentId));
 
-        boolean isCommentAuthor = comment.getAuthor().getId().equals(requesterId);
-        boolean isPostAuthor = comment.getPost().getAuthor().getId().equals(requesterId);
+        boolean isCommentAuthor = comment.getAuthor().getId().equals(currentId);
+        boolean isPostAuthor = comment.getPost().getAuthor().getId().equals(currentId);
         if (!isCommentAuthor && !isPostAuthor) {
             throw new UnauthorizedException("You cannot delete this comment");
         }
@@ -90,41 +91,42 @@ public class CommentService {
     }
 
     @Transactional
-    public Map<String, Object> addReply(Long commentId, Long authorId, String content) {
+    public Map<String, Object> addReply(Long commentId, String content) {
         if (content == null || content.isBlank()) {
             throw new BadRequestException("Reply content is required");
         }
-        User author = userRepository.findById(authorId)
-            .orElseThrow(() -> new ResourceNotFoundException("User not found with id: " + authorId));
+        User current = securityUtils.getCurrentUser();
         Comment comment = commentRepository.findById(commentId)
             .orElseThrow(() -> new ResourceNotFoundException("Comment not found with id: " + commentId));
 
-        Reply reply = new Reply(comment, author, content.trim());
+        Reply reply = new Reply(comment, current, content.trim());
         Reply saved = replyRepository.save(reply);
 
         notificationService.createNotification(
             comment.getAuthor(),
-            author,
+            current,
             NotificationType.REPLY,
-            author.getUsername() + " replied to your comment",
+            current.getUsername() + " replied to your comment",
             comment.getPost().getId()
         );
 
-        return toReplyMap(saved, authorId);
+        return toReplyMap(saved, current.getId());
     }
 
     @Transactional(readOnly = true)
-    public List<Map<String, Object>> getRepliesByComment(Long commentId, Long viewerId) {
+    public List<Map<String, Object>> getRepliesByComment(Long commentId) {
+        Long currentId = securityUtils.getCurrentUserId();
         return replyRepository.findByCommentIdOrderByCreatedAtAsc(commentId).stream()
-            .map(r -> toReplyMap(r, viewerId))
+            .map(r -> toReplyMap(r, currentId))
             .toList();
     }
 
     @Transactional
-    public void deleteReply(Long replyId, Long requesterId) {
+    public void deleteReply(Long replyId) {
+        Long currentId = securityUtils.getCurrentUserId();
         Reply reply = replyRepository.findById(replyId)
             .orElseThrow(() -> new ResourceNotFoundException("Reply not found with id: " + replyId));
-        if (!reply.getAuthor().getId().equals(requesterId)) {
+        if (!reply.getAuthor().getId().equals(currentId)) {
             throw new UnauthorizedException("You can only delete your own replies");
         }
         replyRepository.delete(reply);
@@ -143,10 +145,7 @@ public class CommentService {
         map.put("authorProfilePictureUrl", profile != null ? profile.getProfilePictureUrl() : null);
         map.put("content", reply.getContent());
         map.put("likeCount", likeRepository.countByReplyId(reply.getId()));
-        map.put(
-            "likedByCurrentUser",
-            currentUserId != null && likeRepository.existsByUserIdAndReplyId(currentUserId, reply.getId())
-        );
+        map.put("likedByCurrentUser", likeRepository.existsByUserIdAndReplyId(currentUserId, reply.getId()));
         map.put("createdAt", reply.getCreatedAt());
         map.put("updatedAt", reply.getUpdatedAt());
         return map;

@@ -16,28 +16,24 @@ public class NotificationController {
 
     @GetMapping
     public ResponseEntity<List<Map<String, Object>>> list(
-        @RequestParam Long userId,
         @RequestParam(defaultValue = "0") int page,
         @RequestParam(defaultValue = "20") int size
     ) {
-        return ResponseEntity.ok(notificationService.getNotifications(userId, page, size));
+        return ResponseEntity.ok(notificationService.getMyNotifications(page, size));
     }
 
     @GetMapping("/unread-count")
-    public ResponseEntity<Map<String, Long>> unreadCount(@RequestParam Long userId) {
-        return ResponseEntity.ok(Map.of("unreadCount", notificationService.getUnreadCount(userId)));
+    public ResponseEntity<Map<String, Long>> unreadCount() {
+        return ResponseEntity.ok(Map.of("unreadCount", notificationService.getUnreadCount()));
     }
 
     @PutMapping("/{notificationId}/read")
-    public ResponseEntity<Map<String, Object>> markRead(
-        @PathVariable Long notificationId,
-        @RequestParam Long userId
-    ) {
-        return ResponseEntity.ok(notificationService.markAsRead(notificationId, userId));
+    public ResponseEntity<Map<String, Object>> markRead(@PathVariable Long notificationId) {
+        return ResponseEntity.ok(notificationService.markAsRead(notificationId));
     }
 
     @PutMapping("/read-all")
-    public ResponseEntity<Map<String, Integer>> markAllRead(@RequestParam Long userId) {
-        return ResponseEntity.ok(Map.of("updated", notificationService.markAllAsRead(userId)));
+    public ResponseEntity<Map<String, Integer>> markAllRead() {
+        return ResponseEntity.ok(Map.of("updated", notificationService.markAllAsRead()));
     }
 }

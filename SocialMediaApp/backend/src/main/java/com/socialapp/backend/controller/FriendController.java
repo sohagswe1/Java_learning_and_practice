@@ -17,51 +17,39 @@ public class FriendController {
     private final FriendService friendService;
 
     @PostMapping("/request/{targetUserId}")
-    public ResponseEntity<Map<String, Object>> sendRequest(
-        @RequestParam Long requesterId,
-        @PathVariable Long targetUserId
-    ) {
+    public ResponseEntity<Map<String, Object>> sendRequest(@PathVariable Long targetUserId) {
         return ResponseEntity.status(HttpStatus.CREATED)
-            .body(friendService.sendFriendRequest(requesterId, targetUserId));
+            .body(friendService.sendFriendRequest(targetUserId));
     }
 
     @PutMapping("/accept/{friendshipId}")
-    public ResponseEntity<Map<String, Object>> accept(
-        @PathVariable Long friendshipId,
-        @RequestParam Long userId
-    ) {
-        return ResponseEntity.ok(friendService.acceptFriendRequest(friendshipId, userId));
+    public ResponseEntity<Map<String, Object>> accept(@PathVariable Long friendshipId) {
+        return ResponseEntity.ok(friendService.acceptFriendRequest(friendshipId));
     }
 
     @PutMapping("/reject/{friendshipId}")
-    public ResponseEntity<Map<String, Object>> reject(
-        @PathVariable Long friendshipId,
-        @RequestParam Long userId
-    ) {
-        return ResponseEntity.ok(friendService.rejectFriendRequest(friendshipId, userId));
+    public ResponseEntity<Map<String, Object>> reject(@PathVariable Long friendshipId) {
+        return ResponseEntity.ok(friendService.rejectFriendRequest(friendshipId));
     }
 
     @DeleteMapping("/{targetUserId}")
-    public ResponseEntity<Map<String, String>> removeFriend(
-        @RequestParam Long userId,
-        @PathVariable Long targetUserId
-    ) {
-        friendService.unfriend(userId, targetUserId);
+    public ResponseEntity<Map<String, String>> removeFriend(@PathVariable Long targetUserId) {
+        friendService.unfriend(targetUserId);
         return ResponseEntity.ok(Map.of("message", "Friend removed"));
     }
 
     @GetMapping
-    public ResponseEntity<List<UserResponseDTO>> friends(@RequestParam Long userId) {
-        return ResponseEntity.ok(friendService.getFriends(userId));
+    public ResponseEntity<List<UserResponseDTO>> friends() {
+        return ResponseEntity.ok(friendService.getMyFriends());
     }
 
     @GetMapping("/requests/pending")
-    public ResponseEntity<List<Map<String, Object>>> incomingRequests(@RequestParam Long userId) {
-        return ResponseEntity.ok(friendService.getPendingRequests(userId));
+    public ResponseEntity<List<Map<String, Object>>> incomingRequests() {
+        return ResponseEntity.ok(friendService.getPendingRequests());
     }
 
     @GetMapping("/requests/sent")
-    public ResponseEntity<List<Map<String, Object>>> outgoingRequests(@RequestParam Long userId) {
-        return ResponseEntity.ok(friendService.getSentRequests(userId));
+    public ResponseEntity<List<Map<String, Object>>> outgoingRequests() {
+        return ResponseEntity.ok(friendService.getSentRequests());
     }
 }
